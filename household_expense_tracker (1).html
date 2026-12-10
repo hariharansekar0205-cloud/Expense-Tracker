@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Household Expense Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .safe-pb { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+    .nav-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen antialiased">
+  <!-- Mobile-First App Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-xl mx-auto px-3.5 py-2.5 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <i data-lucide="wallet" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base font-bold tracking-tight text-slate-900 truncate">Household Expenses</h1>
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-500">
+              <span id="connectionBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium border border-amber-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Demo
+              </span>
+              <span id="txCountLabel" class="truncate">0 alerts</span>
+            </div>
+          </div>
+        </div>
+
+        <button id="syncBtn" type="button" title="Sync Gmail via Apps Script" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white active:scale-95 hover:bg-indigo-700 transition shadow-sm shrink-0">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Sync</span>
+        </button>
+      </div>
+
+      <!-- Full-Width Owner Segmented Toggle -->
+      <div class="grid grid-cols-3 rounded-xl bg-slate-100 p-1 border border-slate-200" role="group" aria-label="Owner filter">
+        <button type="button" data-owner="Combined" class="owner-btn py-1.5 text-xs font-semibold rounded-lg transition bg-white text-slate-900 shadow-sm">Combined</button>
+        <button type="button" data-owner="Hari" class="owner-btn py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900">Hari</button>
+        <button type="button" data-owner="Kauviya" class="owner-btn py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900">Kauviya</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Mobile App Shell -->
+  <main class="max-w-xl mx-auto px-3.5 pt-3.5 safe-pb space-y-3.5">
+
+    <!-- Compact 3-Column Filter Strip -->
+    <section class="grid grid-cols-3 gap-2">
+      <select id="monthFilter" aria-label="Filter by month" class="w-full text-xs font-medium bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+      <select id="accountFilter" aria-label="Filter by account" class="w-full text-xs font-medium bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 truncate"></select>
+      <select id="categoryFilter" aria-label="Filter by category" class="w-full text-xs font-medium bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 truncate"></select>
+    </section>
+
+    <!-- Overview Tab -->
+    <div id="overviewTab" class="space-y-3.5">
+      <!-- KPI Stack: Full-width Hero + 2-up Sub-KPIs -->
+      <section class="space-y-2.5">
+        <button id="kpiTotalCard" type="button" class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm active:scale-[0.99] hover:border-indigo-300 transition text-left w-full cursor-pointer">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-1">
+            <span>Total Monthly Expenses</span>
+            <span class="inline-flex items-center gap-1 text-indigo-600 font-medium">
+              <span>View all</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+          <div id="kpiNetSpend" class="text-3xl font-bold tracking-tight text-slate-900">₹0</div>
+        </button>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="kpiTopCatCard" type="button" class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm active:scale-[0.99] hover:border-violet-300 transition text-left w-full cursor-pointer">
+            <div class="flex items-center justify-between text-[11px] font-medium text-slate-500 mb-1">
+              <span id="kpiTopCatLabel" class="truncate pr-1">Top Category - —</span>
+              <i data-lucide="pie-chart" class="w-3.5 h-3.5 text-violet-500 shrink-0"></i>
+            </div>
+            <div id="kpiTopCatAmt" class="text-xl font-bold text-slate-900">₹0</div>
+          </button>
+
+          <button id="kpiTopMerchCard" type="button" class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm active:scale-[0.99] hover:border-amber-300 transition text-left w-full cursor-pointer">
+            <div class="flex items-center justify-between text-[11px] font-medium text-slate-500 mb-1">
+              <span id="kpiTopMerchantLabel" class="truncate pr-1">Top Merchant - —</span>
+              <i data-lucide="store" class="w-3.5 h-3.5 text-amber-500 shrink-0"></i>
+            </div>
+            <div id="kpiTopMerchantAmt" class="text-xl font-bold text-slate-900">₹0</div>
+          </button>
+        </div>
+      </section>
+
+      <!-- Spend by Category Chart -->
+      <section class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-slate-900">Spend by Category</h2>
+          <span class="text-[11px] text-slate-400">Tap bar to filter</span>
+        </div>
+        <div class="relative h-64">
+          <canvas id="categoryChart"></canvas>
+        </div>
+      </section>
+
+      <!-- Top Merchants Chart -->
+      <section class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-slate-900">Top 5 Merchants</h2>
+          <span class="text-[11px] text-slate-400">Tap bar to filter</span>
+        </div>
+        <div class="relative h-56">
+          <canvas id="merchantChart"></canvas>
+        </div>
+      </section>
+
+      <!-- Account / Card Breakdown -->
+      <section class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <h2 class="text-sm font-semibold text-slate-900 mb-2.5">Spend by Card & Bank Account</h2>
+        <div id="accountCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </section>
+    </div>
+
+    <!-- Transactions Tab -->
+    <div id="transactionsTab" class="hidden space-y-3">
+      <!-- Search & Sort Controls -->
+      <section class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm space-y-2.5">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="searchInput" type="text" placeholder="Search merchant, account, or notes..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button id="sortDateTh" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Date ↕</button>
+            <button id="sortAmountTh" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Amount ↕</button>
+            <select id="sortSelect" aria-label="Sort transactions" class="text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="date-desc">Newest</option>
+              <option value="date-asc">Oldest</option>
+              <option value="amount-desc">Highest ₹</option>
+              <option value="amount-asc">Lowest ₹</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="clearFiltersBtn" type="button" class="hidden px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">Clear</button>
+            <span id="ledgerCount" class="text-xs font-medium text-slate-500">0 shown</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mobile-First Transaction Cards -->
+      <div id="txCardsList" class="space-y-2"></div>
+    </div>
+  </main>
+
+  <!-- Category Override Modal -->
+  <div id="categoryModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-slate-900">Edit Transaction</h3>
+        <button id="closeCatModalBtn" type="button" class="p-1 text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="text-sm text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200">
+        <div id="modalMerchantName" class="font-semibold text-slate-900"></div>
+        <div id="modalTxMeta" class="text-xs text-slate-500 mt-0.5"></div>
+      </div>
+      <div>
+        <label for="modalCategorySelect" class="block text-xs font-medium text-slate-600 mb-1.5">Category</label>
+        <select id="modalCategorySelect" class="w-full text-sm bg-white border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+      </div>
+      <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+        <input id="modalSaveRuleCheck" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+        <span>Always categorize future alerts from this merchant here</span>
+      </label>
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <button id="modalDeleteTxBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          <span>Exclude</span>
+        </button>
+        <div class="flex gap-2">
+          <button id="cancelCatBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+          <button id="saveCatBtn" type="button" class="px-4 py-2 text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 rounded-xl">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete / Exclude Confirmation Modal -->
+  <div id="deleteModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-slate-900">Remove Transaction?</h3>
+        <button id="closeDeleteModalBtn" type="button" class="p-1 text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="text-sm text-slate-600 bg-rose-50/70 p-3 rounded-xl border border-rose-200">
+        <div id="deleteMerchantName" class="font-semibold text-slate-900"></div>
+        <div id="deleteTxMeta" class="text-xs text-slate-600 mt-0.5"></div>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        This will remove the transaction from your dashboard and mark it as excluded in the Google Sheet so hourly Gmail sync will not re-import it.
+      </p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="cancelDeleteBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+        <button id="confirmDeleteBtn" type="button" class="px-4 py-2 text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 rounded-xl">Remove</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-slate-900">Settings</h3>
+        <button id="closeSettingsBtn" type="button" class="p-1 text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Paste your deployed Google Apps Script Web App URL and API token to sync live transactions from your shared Google Sheet.
+      </p>
+      <a href="https://docs.google.com/spreadsheets/d/1RXCi4tcNBw21tXGPYNmUPWETeIYcCNreEHI3_bXddtc/edit" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100/70 transition">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="file-spreadsheet" class="w-5 h-5 text-emerald-700 shrink-0"></i>
+          <div>
+            <div class="text-xs font-semibold text-emerald-900">Household Expense Tracker Sheet</div>
+            <div class="text-[11px] text-emerald-700">Open full Google Sheet in a new tab</div>
+          </div>
+        </div>
+        <i data-lucide="external-link" class="w-4 h-4 text-emerald-700 shrink-0"></i>
+      </a>
+      <div class="space-y-3">
+        <div>
+          <label for="apiUrlInput" class="block text-xs font-medium text-slate-700 mb-1">Apps Script Web App URL</label>
+          <input id="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="apiTokenInput" class="block text-xs font-medium text-slate-700 mb-1">API Token</label>
+          <input id="apiTokenInput" type="password" placeholder="Your CONFIG.API_TOKEN secret" class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <button id="resetDemoBtn" type="button" class="px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Use Demo Data</button>
+        <div class="flex gap-2">
+          <button id="cancelSettingsBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+          <button id="saveSettingsBtn" type="button" class="px-4 py-2 text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 rounded-xl">Save & Sync</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Native App Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.08)] nav-safe" aria-label="Bottom app navigation">
+    <div class="max-w-xl mx-auto px-4 h-16 grid grid-cols-3 items-center">
+      <button type="button" data-tab="overview" class="tab-btn flex flex-col items-center justify-center gap-1 py-1.5 text-indigo-600 transition">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        <span class="text-[11px] font-semibold">Overview</span>
+      </button>
+      <button type="button" data-tab="transactions" class="tab-btn flex flex-col items-center justify-center gap-1 py-1.5 text-slate-500 hover:text-slate-900 transition">
+        <div class="relative">
+          <i data-lucide="receipt-text" class="w-5 h-5"></i>
+          <span id="tabTxBadge" class="absolute -top-1.5 -right-3 px-1.5 py-0.5 text-[10px] leading-none rounded-full bg-indigo-100 text-indigo-700 font-bold">0</span>
+        </div>
+        <span class="text-[11px] font-medium">Transactions</span>
+      </button>
+      <button type="button" id="bottomSettingsBtn" class="flex flex-col items-center justify-center gap-1 py-1.5 text-slate-500 hover:text-slate-900 transition">
+        <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+        <span class="text-[11px] font-medium">Settings</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-lg max-w-[90vw] text-center"></div>
+
+  <script>
+    const CATEGORIES = [
+      "Groceries",
+      "Food & Dining",
+      "Transport",
+      "Travel",
+      "Shopping",
+      "Entertainment",
+      "Subscriptions",
+      "Home & Services",
+      "Bills & Utilities",
+      "Healthcare",
+      "Other"
+    ];
+
+    const CAT_COLORS = {
+      "Groceries": "#10b981",
+      "Food & Dining": "#f59e0b",
+      "Transport": "#3b82f6",
+      "Travel": "#06b6d4",
+      "Shopping": "#8b5cf6",
+      "Entertainment": "#ec4899",
+      "Subscriptions": "#6366f1",
+      "Home & Services": "#14b8a6",
+      "Bills & Utilities": "#64748b",
+      "Healthcare": "#ef4444",
+      "Other": "#94a3b8"
+    };
+
+    const DEMO_TRANSACTIONS = [
+      { id: "d1", date: "2026-12-10 10:27", month: "2026-12", owner: "Hari", account: "HDFC Diners Black 1606", type: "Debit", merchant: "BLINK COMMERCE PVT LTD", originalAmount: 525.00, currency: "INR", amountINR: 525.00, category: "Groceries", notes: "" },
+      { id: "d2", date: "2026-12-08 17:57", month: "2026-12", owner: "Hari", account: "Axis Savings 2875", type: "Debit", merchant: "SWIGGY INSTAMART PR", originalAmount: 231.00, currency: "INR", amountINR: 231.00, category: "Groceries", notes: "" },
+      { id: "d3", date: "2026-12-06 21:44", month: "2026-12", owner: "Hari", account: "Axis Credit Card 2769", type: "Debit", merchant: "DESTINY BAS", originalAmount: 183.00, currency: "INR", amountINR: 183.00, category: "Shopping", notes: "" },
+      { id: "d4", date: "2026-12-05 20:15", month: "2026-12", owner: "Hari", account: "HDFC Diners Black 1606", type: "Debit", merchant: "SWIGGY FOOD", originalAmount: 642.00, currency: "INR", amountINR: 642.00, category: "Food & Dining", notes: "" },
+      { id: "d5", date: "2026-12-04 14:20", month: "2026-12", owner: "Kauviya", account: "HDFC Diners Black 1606", type: "Debit", merchant: "ZEPTO MARKETPLACE PRIV", originalAmount: 785.00, currency: "INR", amountINR: 785.00, category: "Groceries", notes: "" },
+      { id: "d6", date: "2026-12-03 19:10", month: "2026-12", owner: "Kauviya", account: "ICICI Amazon Pay 0026", type: "Debit", merchant: "MYNTRA DESIGNS", originalAmount: 2499.00, currency: "INR", amountINR: 2499.00, category: "Shopping", notes: "" },
+      { id: "d7", date: "2026-12-02 11:05", month: "2026-12", owner: "Hari", account: "Axis Credit Card 1288", type: "Debit", merchant: "GOOGLEPLAY", originalAmount: 20.28, currency: "USD", amountINR: 1723.80, category: "Subscriptions", notes: "Converted @ 85" },
+      { id: "d8", date: "2026-12-01 09:40", month: "2026-12", owner: "Hari", account: "ICICI Amazon Pay 0026", type: "Debit", merchant: "URBAN COMPANY LIMITED", originalAmount: 899.00, currency: "INR", amountINR: 899.00, category: "Home & Services", notes: "" },
+      { id: "d9", date: "2026-11-28 18:30", month: "2026-11", owner: "Hari", account: "Scapia Federal 5174", type: "Debit", merchant: "Klook Travel", originalAmount: 3250.00, currency: "INR", amountINR: 3250.00, category: "Travel", notes: "" },
+      { id: "d10", date: "2026-11-23 06:39", month: "2026-11", owner: "Hari", account: "HDFC Diners Black 1606", type: "Refund", merchant: "UBER INDIA SYSTEMS PRI", originalAmount: -2.00, currency: "INR", amountINR: -2.00, category: "Transport", notes: "Refund/Reversal" },
+      { id: "d11", date: "2026-11-22 22:15", month: "2026-11", owner: "Hari", account: "HDFC Diners Black 1606", type: "Debit", merchant: "UBER INDIA SYSTEMS PRI", originalAmount: 412.00, currency: "INR", amountINR: 412.00, category: "Transport", notes: "" },
+      { id: "d12", date: "2026-11-18 16:40", month: "2026-11", owner: "Kauviya", account: "Axis Savings 2875", type: "Debit", merchant: "FRESHTOHOME FOODS PRIV", originalAmount: 680.00, currency: "INR", amountINR: 680.00, category: "Groceries", notes: "" },
+      { id: "d13", date: "2026-11-11 01:07", month: "2026-11", owner: "Hari", account: "ICICI Amazon Pay 0026", type: "Debit", merchant: "GOOGLEPLAY", originalAmount: 130.00, currency: "INR", amountINR: 130.00, category: "Subscriptions", notes: "" },
+      { id: "d14", date: "2026-11-09 20:55", month: "2026-11", owner: "Kauviya", account: "HDFC Diners Black 1606", type: "Debit", merchant: "BOOKMYSHOW", originalAmount: 760.00, currency: "INR", amountINR: 760.00, category: "Entertainment", notes: "" },
+      { id: "d15", date: "2026-11-05 12:10", month: "2026-11", owner: "Hari", account: "HDFC Diners Black 1606", type: "Refund", merchant: "MYNTRA DESIGNS", originalAmount: -1199.00, currency: "INR", amountINR: -1199.00, category: "Shopping", notes: "Refund/Reversal" }
+    ];
+
+    let state = {
+      transactions: [...DEMO_TRANSACTIONS],
+      owner: "Combined",
+      month: "2026-12",
+      account: "All",
+      category: "All",
+      search: "",
+      apiUrl: "",
+      apiToken: "",
+      isLive: false,
+      activeTab: "overview",
+      sortBy: "date-desc",
+      topCategory: "",
+      topMerchant: "",
+      editingTxId: null,
+      deletingTxId: null
+    };
+
+    let categoryChartInstance = null;
+    let merchantChartInstance = null;
+
+    function loadSavedConfig() {
+      try {
+        const savedUrl = localStorage.getItem("expense_api_url") || "";
+        const savedToken = localStorage.getItem("expense_api_token") || "";
+        const savedDemo = localStorage.getItem("expense_demo_overrides");
+        state.apiUrl = savedUrl;
+        state.apiToken = savedToken;
+        if (savedDemo && !savedUrl) {
+          const parsed = JSON.parse(savedDemo);
+          if (Array.isArray(parsed) && parsed.length) state.transactions = parsed;
+        }
+      } catch (e) {}
+    }
+
+    function saveConfigToStorage() {
+      try {
+        localStorage.setItem("expense_api_url", state.apiUrl);
+        localStorage.setItem("expense_api_token", state.apiToken);
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add("hidden"), 3200);
+    }
+
+    function formatINR(val) {
+      const rounded = Math.round(Number(val) || 0);
+      const sign = rounded < 0 ? "-" : "";
+      const abs = Math.abs(rounded);
+      return sign + "₹" + abs.toLocaleString("en-IN", { maximumFractionDigits: 0 });
+    }
+
+    async function fetchLiveTransactions() {
+      if (!state.apiUrl || !state.apiToken) return false;
+      try {
+        const url = `${state.apiUrl}?token=${encodeURIComponent(state.apiToken)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.transactions)) {
+          state.transactions = data.transactions;
+          state.isLive = true;
+          updateConnectionBadge();
+          populateFilters();
+          render();
+          showToast(`Loaded ${data.transactions.length} transactions`);
+          return true;
+        }
+        showToast(data?.error || "Could not load transactions");
+      } catch (e) {
+        showToast("Unable to reach Apps Script endpoint. Showing local data.");
+      }
+      return false;
+    }
+
+    async function triggerSyncNow() {
+      if (!state.apiUrl || !state.apiToken) {
+        openSettingsModal();
+        showToast("Connect your Apps Script URL first to sync live Gmail alerts.");
+        return;
+      }
+      showToast("Syncing Gmail alerts...");
+      try {
+        const url = `${state.apiUrl}?token=${encodeURIComponent(state.apiToken)}`;
+        const res = await fetch(url, {
+          method: "POST",
+          body: JSON.stringify({ action: "syncNow" })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          showToast(`Synced ${data.added || 0} new alerts`);
+          await fetchLiveTransactions();
+        } else {
+          showToast(data?.error || "Sync failed");
+        }
+      } catch (e) {
+        showToast("Sync request failed. Check your Web App URL.");
+      }
+    }
+
+    function updateConnectionBadge() {
+      const badge = document.getElementById("connectionBadge");
+      if (state.isLive) {
+        badge.className = "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium border border-emerald-200";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Live`;
+      } else {
+        badge.className = "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium border border-amber-200";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Demo`;
+      }
+    }
+
+    function populateFilters() {
+      const months = Array.from(new Set(state.transactions.map(t => t.month).filter(Boolean))).sort().reverse();
+      const monthSelect = document.getElementById("monthFilter");
+      const prevMonth = state.month;
+      monthSelect.innerHTML = `<option value="All">All Months</option>` +
+        months.map(m => `<option value="${m}">${m}</option>`).join("");
+      state.month = (prevMonth === "All" || months.includes(prevMonth)) ? prevMonth : (months[0] || "All");
+      monthSelect.value = state.month;
+
+      const accounts = Array.from(new Set(state.transactions.map(t => t.account).filter(Boolean))).sort();
+      const acctSelect = document.getElementById("accountFilter");
+      acctSelect.innerHTML = `<option value="All">All Cards</option>` +
+        accounts.map(a => `<option value="${a}">${a}</option>`).join("");
+      acctSelect.value = accounts.includes(state.account) ? state.account : "All";
+
+      const catSelect = document.getElementById("categoryFilter");
+      catSelect.innerHTML = `<option value="All">All Categories</option>` +
+        CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join("");
+      catSelect.value = state.category;
+
+      const modalCat = document.getElementById("modalCategorySelect");
+      modalCat.innerHTML = CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join("");
+    }
+
+    function getFilteredTransactions() {
+      const q = state.search.trim().toLowerCase();
+      return state.transactions.filter(t => {
+        if (state.owner !== "Combined" && t.owner !== state.owner) return false;
+        if (state.month !== "All" && t.month !== state.month) return false;
+        if (state.account !== "All" && t.account !== state.account) return false;
+        if (state.category !== "All" && t.category !== state.category) return false;
+        if (q) {
+          const hay = `${t.merchant} ${t.notes} ${t.account} ${t.category}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => {
+        if (state.sortBy === "date-asc") return (a.date || "").localeCompare(b.date || "");
+        if (state.sortBy === "amount-desc") return (Number(b.amountINR) || 0) - (Number(a.amountINR) || 0);
+        if (state.sortBy === "amount-asc") return (Number(a.amountINR) || 0) - (Number(b.amountINR) || 0);
+        return (b.date || "").localeCompare(a.date || "");
+      });
+    }
+
+    function render() {
+      const filtered = getFilteredTransactions();
+      document.getElementById("txCountLabel").textContent = `${state.transactions.length} alerts`;
+      document.getElementById("ledgerCount").textContent = `${filtered.length} shown`;
+      document.getElementById("tabTxBadge").textContent = filtered.length;
+      const hasSubFilter = state.account !== "All" || state.category !== "All" || state.search.trim() !== "";
+      document.getElementById("clearFiltersBtn").classList.toggle("hidden", !hasSubFilter);
+
+      let netSpend = 0;
+      const catTotals = {};
+      const merchTotals = {};
+      const acctTotals = {};
+
+      for (const t of filtered) {
+        const amt = Number(t.amountINR) || 0;
+        netSpend += amt;
+        catTotals[t.category] = (catTotals[t.category] || 0) + amt;
+        merchTotals[t.merchant] = (merchTotals[t.merchant] || 0) + amt;
+        acctTotals[t.account] = (acctTotals[t.account] || 0) + amt;
+      }
+
+      document.getElementById("kpiNetSpend").textContent = formatINR(netSpend);
+
+      const sortedCats = Object.entries(catTotals).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+      if (sortedCats.length) {
+        state.topCategory = sortedCats[0][0];
+        document.getElementById("kpiTopCatLabel").textContent = `Top Category - ${sortedCats[0][0]}`;
+        document.getElementById("kpiTopCatAmt").textContent = formatINR(sortedCats[0][1]);
+      } else {
+        state.topCategory = "";
+        document.getElementById("kpiTopCatLabel").textContent = "Top Category - —";
+        document.getElementById("kpiTopCatAmt").textContent = "₹0";
+      }
+
+      const sortedMerch = Object.entries(merchTotals).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+      if (sortedMerch.length) {
+        state.topMerchant = sortedMerch[0][0];
+        document.getElementById("kpiTopMerchantLabel").textContent = `Top Merchant - ${sortedMerch[0][0]}`;
+        document.getElementById("kpiTopMerchantAmt").textContent = formatINR(sortedMerch[0][1]);
+      } else {
+        state.topMerchant = "";
+        document.getElementById("kpiTopMerchantLabel").textContent = "Top Merchant - —";
+        document.getElementById("kpiTopMerchantAmt").textContent = "₹0";
+      }
+
+      renderCharts(sortedCats, sortedMerch.slice(0, 5));
+      renderAccountCards(acctTotals);
+      renderTransactions(filtered);
+    }
+
+    const barValueLabelsPlugin = {
+      id: "barValueLabels",
+      afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        const meta = chart.getDatasetMeta(0);
+        if (!meta || !meta.data) return;
+        ctx.save();
+        ctx.font = "600 11px Inter, sans-serif";
+        ctx.fillStyle = "#334155";
+        ctx.textBaseline = "middle";
+        meta.data.forEach((bar, index) => {
+          const val = chart.data.datasets[0].data[index];
+          if (val === undefined || val === null) return;
+          ctx.fillText(formatINR(val), bar.x + 6, bar.y);
+        });
+        ctx.restore();
+      }
+    };
+
+    function renderCharts(sortedCats, topMerchants) {
+      const catCtx = document.getElementById("categoryChart").getContext("2d");
+      if (categoryChartInstance) categoryChartInstance.destroy();
+      categoryChartInstance = new Chart(catCtx, {
+        type: "bar",
+        data: {
+          labels: sortedCats.map(([c]) => c),
+          datasets: [{
+            label: "Net Spend (INR)",
+            data: sortedCats.map(([, v]) => Math.round(v)),
+            backgroundColor: sortedCats.map(([c]) => CAT_COLORS[c] || "#94a3b8"),
+            borderRadius: 6
+          }]
+        },
+        plugins: [barValueLabelsPlugin],
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { right: 58 } },
+          onHover: (event, elements) => {
+            event.native.target.style.cursor = elements.length ? "pointer" : "default";
+          },
+          onClick: (event, elements) => {
+            if (!elements.length) return;
+            const cat = sortedCats[elements[0].index]?.[0];
+            if (cat) drillDown({ category: cat });
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${formatINR(ctx.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: "#f1f5f9" },
+              ticks: {
+                font: { size: 10 },
+                callback: (val) => formatINR(val)
+              }
+            },
+            y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+
+      const merchCtx = document.getElementById("merchantChart").getContext("2d");
+      if (merchantChartInstance) merchantChartInstance.destroy();
+      merchantChartInstance = new Chart(merchCtx, {
+        type: "bar",
+        data: {
+          labels: topMerchants.map(([m]) => m.length > 16 ? m.slice(0, 15) + "…" : m),
+          datasets: [{
+            label: "Net Spend (INR)",
+            data: topMerchants.map(([, v]) => Math.round(v)),
+            backgroundColor: "#6366f1",
+            borderRadius: 6
+          }]
+        },
+        plugins: [barValueLabelsPlugin],
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { right: 58 } },
+          onHover: (event, elements) => {
+            event.native.target.style.cursor = elements.length ? "pointer" : "default";
+          },
+          onClick: (event, elements) => {
+            if (!elements.length) return;
+            const merch = topMerchants[elements[0].index]?.[0];
+            if (merch) drillDown({ search: merch });
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${formatINR(ctx.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: "#f1f5f9" },
+              ticks: {
+                font: { size: 10 },
+                callback: (val) => formatINR(val)
+              }
+            },
+            y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function renderAccountCards(acctTotals) {
+      const container = document.getElementById("accountCardsGrid");
+      const entries = Object.entries(acctTotals).sort((a, b) => b[1] - a[1]);
+      if (!entries.length) {
+        container.innerHTML = `<div class="text-sm text-slate-500 col-span-full">No account activity for the current filter.</div>`;
+        return;
+      }
+      container.innerHTML = entries.map(([acct, amt]) => `
+        <button type="button" data-account-drill="${acct}" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 active:scale-[0.99] hover:border-indigo-300 hover:bg-indigo-50/40 transition text-left cursor-pointer w-full">
+          <div class="min-w-0 pr-2">
+            <div class="text-xs font-medium text-slate-500 truncate">${acct}</div>
+            <div class="text-base font-bold text-slate-900 mt-0.5">${formatINR(amt)}</div>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        </button>
+      `).join("");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderTransactions(filtered) {
+      const list = document.getElementById("txCardsList");
+      if (!filtered.length) {
+        list.innerHTML = `<div class="bg-white rounded-2xl p-8 border border-slate-200 text-center text-sm text-slate-500">No matching transactions found.</div>`;
+        return;
+      }
+      list.innerHTML = filtered.map(t => {
+        const isRefund = Number(t.amountINR) < 0 || t.type === "Refund";
+        const cardBorder = isRefund ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200 bg-white";
+        const amtColor = isRefund ? "text-emerald-700" : "text-slate-900";
+        const catColor = CAT_COLORS[t.category] || "#94a3b8";
+        const ownerBadge = t.owner === "Hari" ? "bg-indigo-50 text-indigo-700" : "bg-pink-50 text-pink-700";
+        const fxNote = t.currency && t.currency !== "INR"
+          ? `<span class="text-[11px] font-normal text-slate-400 block">${t.currency} ${t.originalAmount}</span>`
+          : "";
+        return `
+          <div class="rounded-2xl p-3.5 border shadow-sm space-y-2.5 ${cardBorder}">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-semibold text-sm text-slate-900 truncate">${t.merchant}</span>
+                  ${isRefund ? `<span class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 text-emerald-700 shrink-0">Refund</span>` : ""}
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5 truncate">${t.date} · ${t.account}</div>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="text-sm font-bold ${amtColor}">${formatINR(t.amountINR)}</span>
+                ${fxNote}
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 text-[11px] font-medium rounded-full ${ownerBadge}">${t.owner}</span>
+                <button type="button" data-edit-id="${t.id}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 transition">
+                  <span class="w-2 h-2 rounded-full" style="background:${catColor}"></span>
+                  <span>${t.category}</span>
+                </button>
+              </div>
+              <button type="button" data-delete-id="${t.id}" aria-label="Remove transaction" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openCategoryModal(txId) {
+      const tx = state.transactions.find(t => t.id === txId);
+      if (!tx) return;
+      state.editingTxId = txId;
+      document.getElementById("modalMerchantName").textContent = tx.merchant;
+      document.getElementById("modalTxMeta").textContent = `${tx.account} · ${formatINR(tx.amountINR)} · ${tx.date}`;
+      document.getElementById("modalCategorySelect").value = tx.category;
+      document.getElementById("categoryModal").classList.remove("hidden");
+      document.getElementById("categoryModal").classList.add("flex");
+    }
+
+    function closeCategoryModal() {
+      document.getElementById("categoryModal").classList.add("hidden");
+      document.getElementById("categoryModal").classList.remove("flex");
+      state.editingTxId = null;
+    }
+
+    async function saveCategoryOverride() {
+      const tx = state.transactions.find(t => t.id === state.editingTxId);
+      if (!tx) return;
+      const newCat = document.getElementById("modalCategorySelect").value;
+      const saveRule = document.getElementById("modalSaveRuleCheck").checked;
+
+      tx.category = newCat;
+      if (saveRule) {
+        state.transactions.forEach(item => {
+          if (item.merchant === tx.merchant) item.category = newCat;
+        });
+      }
+
+      if (state.isLive && state.apiUrl && state.apiToken) {
+        try {
+          await fetch(`${state.apiUrl}?token=${encodeURIComponent(state.apiToken)}`, {
+            method: "POST",
+            body: JSON.stringify({
+              action: "updateCategory",
+              id: tx.id,
+              category: newCat,
+              saveRule,
+              merchant: tx.merchant
+            })
+          });
+          showToast(`Updated "${tx.merchant}" to ${newCat}`);
+        } catch (e) {
+          showToast("Updated locally; failed to reach Google Sheet.");
+        }
+      } else {
+        try {
+          localStorage.setItem("expense_demo_overrides", JSON.stringify(state.transactions));
+        } catch (e) {}
+        showToast(`Updated "${tx.merchant}" to ${newCat}`);
+      }
+
+      closeCategoryModal();
+      render();
+    }
+
+    function openDeleteModal(txId) {
+      const tx = state.transactions.find(t => t.id === txId);
+      if (!tx) return;
+      state.deletingTxId = txId;
+      document.getElementById("deleteMerchantName").textContent = tx.merchant;
+      document.getElementById("deleteTxMeta").textContent = `${tx.account} · ${formatINR(tx.amountINR)} · ${tx.date}`;
+      document.getElementById("deleteModal").classList.remove("hidden");
+      document.getElementById("deleteModal").classList.add("flex");
+    }
+
+    function closeDeleteModal() {
+      document.getElementById("deleteModal").classList.add("hidden");
+      document.getElementById("deleteModal").classList.remove("flex");
+      state.deletingTxId = null;
+    }
+
+    async function confirmDeleteTransaction() {
+      const tx = state.transactions.find(t => t.id === state.deletingTxId);
+      if (!tx) return;
+
+      const txId = tx.id;
+      const txMerchant = tx.merchant;
+      state.transactions = state.transactions.filter(t => t.id !== txId);
+
+      if (state.isLive && state.apiUrl && state.apiToken) {
+        try {
+          const res = await fetch(`${state.apiUrl}?token=${encodeURIComponent(state.apiToken)}`, {
+            method: "POST",
+            body: JSON.stringify({ action: "deleteTransaction", id: txId })
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            showToast(`Removed "${txMerchant}" from Sheet`);
+          } else {
+            showToast("Removed locally; update Apps Script deployment for Sheet sync.");
+          }
+        } catch (e) {
+          showToast("Removed locally; failed to reach Google Sheet.");
+        }
+      } else {
+        try {
+          localStorage.setItem("expense_demo_overrides", JSON.stringify(state.transactions));
+        } catch (e) {}
+        showToast(`Removed "${txMerchant}"`);
+      }
+
+      closeDeleteModal();
+      populateFilters();
+      render();
+    }
+
+    function openSettingsModal() {
+      document.getElementById("apiUrlInput").value = state.apiUrl;
+      document.getElementById("apiTokenInput").value = state.apiToken;
+      document.getElementById("settingsModal").classList.remove("hidden");
+      document.getElementById("settingsModal").classList.add("flex");
+    }
+
+    function closeSettingsModal() {
+      document.getElementById("settingsModal").classList.add("hidden");
+      document.getElementById("settingsModal").classList.remove("flex");
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const isOverview = tab === "overview";
+      document.getElementById("overviewTab").classList.toggle("hidden", !isOverview);
+      document.getElementById("transactionsTab").classList.toggle("hidden", isOverview);
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        const active = b.dataset.tab === tab;
+        b.className = active
+          ? "tab-btn flex flex-col items-center justify-center gap-1 py-1.5 text-indigo-600 transition"
+          : "tab-btn flex flex-col items-center justify-center gap-1 py-1.5 text-slate-500 hover:text-slate-900 transition";
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function drillDown({ account = "All", category = "All", search = "" }) {
+      state.account = account;
+      state.category = category;
+      state.search = search;
+      document.getElementById("accountFilter").value = account;
+      document.getElementById("categoryFilter").value = category;
+      document.getElementById("searchInput").value = search;
+      switchTab("transactions");
+      render();
+    }
+
+    // Event Listeners
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById("kpiTotalCard").addEventListener("click", () => drillDown({}));
+    document.getElementById("kpiTopCatCard").addEventListener("click", () => {
+      if (state.topCategory) drillDown({ category: state.topCategory });
+    });
+    document.getElementById("kpiTopMerchCard").addEventListener("click", () => {
+      if (state.topMerchant) drillDown({ search: state.topMerchant });
+    });
+
+    document.getElementById("accountCardsGrid").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-account-drill]");
+      if (btn) drillDown({ account: btn.dataset.accountDrill });
+    });
+
+    document.getElementById("clearFiltersBtn").addEventListener("click", () => drillDown({}));
+    document.getElementById("sortSelect").addEventListener("change", (e) => {
+      state.sortBy = e.target.value;
+      render();
+    });
+    document.getElementById("sortDateTh").addEventListener("click", () => {
+      state.sortBy = state.sortBy === "date-desc" ? "date-asc" : "date-desc";
+      document.getElementById("sortSelect").value = state.sortBy;
+      render();
+    });
+    document.getElementById("sortAmountTh").addEventListener("click", () => {
+      state.sortBy = state.sortBy === "amount-desc" ? "amount-asc" : "amount-desc";
+      document.getElementById("sortSelect").value = state.sortBy;
+      render();
+    });
+
+    document.querySelectorAll(".owner-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.owner = btn.dataset.owner;
+        document.querySelectorAll(".owner-btn").forEach(b => {
+          const active = b.dataset.owner === state.owner;
+          b.className = active
+            ? "owner-btn py-1.5 text-xs font-semibold rounded-lg transition bg-white text-slate-900 shadow-sm"
+            : "owner-btn py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900";
+        });
+        render();
+      });
+    });
+
+    document.getElementById("monthFilter").addEventListener("change", (e) => {
+      state.month = e.target.value;
+      render();
+    });
+    document.getElementById("accountFilter").addEventListener("change", (e) => {
+      state.account = e.target.value;
+      render();
+    });
+    document.getElementById("categoryFilter").addEventListener("change", (e) => {
+      state.category = e.target.value;
+      render();
+    });
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      state.search = e.target.value;
+      render();
+    });
+
+    document.getElementById("txCardsList").addEventListener("click", (e) => {
+      const editBtn = e.target.closest("[data-edit-id]");
+      if (editBtn) {
+        openCategoryModal(editBtn.dataset.editId);
+        return;
+      }
+      const delBtn = e.target.closest("[data-delete-id]");
+      if (delBtn) openDeleteModal(delBtn.dataset.deleteId);
+    });
+
+    document.getElementById("modalDeleteTxBtn").addEventListener("click", () => {
+      const id = state.editingTxId;
+      closeCategoryModal();
+      if (id) openDeleteModal(id);
+    });
+
+    document.getElementById("closeCatModalBtn").addEventListener("click", closeCategoryModal);
+    document.getElementById("cancelCatBtn").addEventListener("click", closeCategoryModal);
+    document.getElementById("saveCatBtn").addEventListener("click", saveCategoryOverride);
+
+    document.getElementById("closeDeleteModalBtn").addEventListener("click", closeDeleteModal);
+    document.getElementById("cancelDeleteBtn").addEventListener("click", closeDeleteModal);
+    document.getElementById("confirmDeleteBtn").addEventListener("click", confirmDeleteTransaction);
+
+    document.getElementById("bottomSettingsBtn").addEventListener("click", openSettingsModal);
+    document.getElementById("closeSettingsBtn").addEventListener("click", closeSettingsModal);
+    document.getElementById("cancelSettingsBtn").addEventListener("click", closeSettingsModal);
+    document.getElementById("syncBtn").addEventListener("click", triggerSyncNow);
+
+    document.getElementById("saveSettingsBtn").addEventListener("click", async () => {
+      state.apiUrl = document.getElementById("apiUrlInput").value.trim();
+      state.apiToken = document.getElementById("apiTokenInput").value.trim();
+      saveConfigToStorage();
+      closeSettingsModal();
+      await fetchLiveTransactions();
+    });
+
+    document.getElementById("resetDemoBtn").addEventListener("click", () => {
+      state.apiUrl = "";
+      state.apiToken = "";
+      state.isLive = false;
+      state.transactions = [...DEMO_TRANSACTIONS];
+      try {
+        localStorage.removeItem("expense_api_url");
+        localStorage.removeItem("expense_api_token");
+        localStorage.removeItem("expense_demo_overrides");
+      } catch (e) {}
+      updateConnectionBadge();
+      populateFilters();
+      render();
+      closeSettingsModal();
+      showToast("Reset to demo data");
+    });
+
+    // Init
+    loadSavedConfig();
+    updateConnectionBadge();
+    populateFilters();
+    render();
+    if (window.lucide) lucide.createIcons();
+    if (state.apiUrl && state.apiToken) fetchLiveTransactions();
+  </script>
+</body>
+</html>
